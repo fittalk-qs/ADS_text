@@ -39,7 +39,9 @@ p{margin:0}
 label{font-weight:500;font-size:14px}
 .hint{font-size:13px;color:var(--muted)}
 input,textarea{font:inherit;font-size:15px;line-height:1.5;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;width:100%}
-textarea{min-height:90px;resize:vertical}
+textarea{min-height:64px;resize:vertical}
+summary{font-size:13px;color:var(--muted);cursor:pointer}
+details[open] summary{margin-bottom:4px}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button{font:inherit;font-weight:700;border-radius:8px;padding:8px 14px;cursor:pointer;border:1px solid var(--accent)}
 .primary{background:var(--accent);color:var(--accent-ink)}
@@ -88,10 +90,15 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
       <input id="event" placeholder="예: 예약 후 방문 상담 고객에게 상품권 증정, 선착순 30명" autocomplete="off">
     </div>
     <div class="field">
-      <label for="extra">추가 내용 (선택)</label>
-      <span class="hint">홈페이지가 이미지 위주라 읽히지 않을 때, 내용을 여기에 붙여넣으세요.</span>
-      <textarea id="extra"></textarea>
+      <label for="emphasis">강조내용 (문안내 상단에 배치 합니다)</label>
+      <span class="hint">여기에 적은 내용은 문안 맨 위에 그대로 들어갑니다.</span>
+      <textarea id="emphasis" placeholder="예: 계약금 0원으로 입주시까지, 선착순 동호지정 마감 임박"></textarea>
     </div>
+    <details class="field">
+      <summary>홈페이지가 읽히지 않을 때: 내용 붙여넣기</summary>
+      <span class="hint">홈페이지가 이미지 위주라 글자가 읽히지 않으면 본문을 여기에 붙여넣으세요.</span>
+      <textarea id="extra"></textarea>
+    </details>
     <div class="field">
       <label for="code">접속 코드 (설정한 경우)</label>
       <input id="code" type="password" autocomplete="off">
@@ -197,7 +204,7 @@ $("form").addEventListener("submit", async ev=>{
   if(busy) return;
   showError("");
   const body = { site:$("site").value.trim(), url:$("url").value.trim(), tel:$("tel").value.trim(),
-    event:$("event").value.trim(), extra:$("extra").value.trim(), code:$("code").value };
+    event:$("event").value.trim(), emphasis:$("emphasis").value.trim(), extra:$("extra").value.trim(), code:$("code").value };
   if(!body.site||!body.url||!body.tel){ showError("현장명, 홈페이지 주소, 대표번호를 모두 입력하세요."); return; }
   try{ localStorage.setItem("adtext-code", body.code); }catch(e){}
   busy=true; $("go").disabled=true; resetSteps(); showPages(null);
