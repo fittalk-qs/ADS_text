@@ -67,6 +67,7 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
 .type:has(input:checked){border-color:var(--accent);color:var(--accent);font-weight:700}
 .count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .count.over{color:var(--warn);font-weight:700}
+.usage.low{color:var(--warn);font-weight:700;background:var(--warn-bg);border-radius:8px;padding:8px 10px}
 .usage{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 </style>
@@ -203,6 +204,7 @@ function handle(ev){
     if(ev.step==="write") setStep("write","on",ev.message);
   }else if(ev.type==="error"){
     showPages(ev.pages); showError(ev.error || "문안을 만들지 못했습니다.");
+    if(ev.lowCredit){ $("usage").textContent="토큰 부족: API 크레딧을 충전해야 문안을 만들 수 있습니다."; $("usage").className="usage low"; }
   }else if(ev.type==="done"){
     showPages(ev.pages);
     setStep("write","ok","문안 작성을 마쳤습니다.");
@@ -235,6 +237,7 @@ $("form").addEventListener("submit", async ev=>{
   try{ localStorage.setItem("adtext-code", body.code); }catch(e){}
   busy=true; $("go").disabled=true; resetSteps(); showPages(null);
   $("usage").textContent="토큰 사용량은 문안이 완성되면 여기에 표시됩니다.";
+  $("usage").className="usage";
   started=Date.now(); tick(); timer=setInterval(tick,1000);
   setStep("read","on","서버에 요청을 보냈습니다.");
   let finished=false;

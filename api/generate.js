@@ -307,7 +307,13 @@ module.exports = async (req, res) => {
     if (out.r.status === 400) out = await callAi(false);
     ai = out.data;
     if (!out.r.ok) {
-      send({ type: "error", pages: pageList(), error: "AI 요청이 실패했습니다: " + ((ai.error && ai.error.message) || out.r.status) });
+      const msg = (ai.error && ai.error.message) || "";
+      const lowCredit = /credit balance|billing|insufficient/i.test(msg) || out.r.status === 402;
+      send({ type: "error", pages: pageList(), lowCredit,
+        error: lowCredit ? "API 크레딧(토큰)이 부족합니다. 관리자에게 알려 주세요. Anthropic 콘솔의 결제 화면에서 크레딧을 충전하면 다시 사용할 수 있습니다."
+          : out.r.status === 429 ? "요청이 몰려 잠시 제한됐습니다. 1분 뒤 다시 시도하세요."
+          : out.r.status === 401 ? "API 키가 올바르지 않습니다. Vercel 환경변수의 ANTHROPIC_API_KEY를 확인하세요."
+          : "AI 요청이 실패했습니다: " + (msg || out.r.status) });
       return res.end();
     }
   } catch (e) {
