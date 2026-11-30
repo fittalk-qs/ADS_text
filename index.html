@@ -68,6 +68,7 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
 .count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .count.over{color:var(--warn);font-weight:700}
 .usage.low{color:var(--warn);font-weight:700;background:var(--warn-bg);border-radius:8px;padding:8px 10px}
+.must{font-size:14px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:3px 8px;align-self:flex-start}
 .usage{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 </style>
@@ -91,7 +92,8 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
     </div>
     <div class="field">
       <label for="url">참조 홈페이지 주소 (내용을 읽어올 주소)</label>
-      <input id="url" placeholder="https://" autocomplete="off" inputmode="url" required>
+      <span class="must">공식 홈페이지를 넣어주세요</span>
+      <input id="url" placeholder="공식 홈페이지 주소 (https://)" autocomplete="off" inputmode="url" required>
     </div>
     <div class="field">
       <label for="landing">랜딩 URL (LMS 문안의 예약 홈페이지에 들어갑니다)</label>
