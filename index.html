@@ -204,7 +204,6 @@ function handle(ev){
     if(ev.step==="write") setStep("write","on",ev.message);
   }else if(ev.type==="error"){
     showPages(ev.pages); showError(ev.error || "문안을 만들지 못했습니다.");
-    if(ev.lowCredit){ $("usage").textContent="토큰 부족: API 크레딧을 충전해야 문안을 만들 수 있습니다."; $("usage").className="usage low"; }
   }else if(ev.type==="done"){
     showPages(ev.pages);
     setStep("write","ok","문안 작성을 마쳤습니다.");
