@@ -223,17 +223,26 @@ module.exports = async (req, res) => {
 
   const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
   send({ type: "step", step: "write", message: "문안을 작성하는 중입니다." });
-  let ai;
-  try {
+  // Sonnet 5.5는 생각(thinking) 토큰도 max_tokens에 포함된다. 답이 잘리지 않게 한도를 넉넉히 두고,
+  // 사전 생각을 끄고(between_tools) effort를 낮춰 토큰을 아낀다. 다른 모델이 이 설정을 거부하면 기본 설정으로 다시 보낸다.
+  const callAi = async tuned => {
+    const body = { model, max_tokens: 8000, system: RULES, messages: [{ role: "user", content: input }] };
+    if (tuned) { body.thinking = { type: "between_tools" }; body.output_config = { effort: "medium" }; }
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(50000),
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 2000, system: RULES, messages: [{ role: "user", content: input }] }),
+      body: JSON.stringify(body),
     });
-    ai = await r.json();
-    if (!r.ok) {
-      send({ type: "error", pages: pageList(), error: "AI 요청이 실패했습니다: " + ((ai.error && ai.error.message) || r.status) });
+    return { r, data: await r.json() };
+  };
+  let ai;
+  try {
+    let out = await callAi(true);
+    if (out.r.status === 400) out = await callAi(false);
+    ai = out.data;
+    if (!out.r.ok) {
+      send({ type: "error", pages: pageList(), error: "AI 요청이 실패했습니다: " + ((ai.error && ai.error.message) || out.r.status) });
       return res.end();
     }
   } catch (e) {
@@ -245,6 +254,11 @@ module.exports = async (req, res) => {
   const i = text.indexOf("===확인===");
   const draft = (i < 0 ? text : text.slice(0, i)).replace(/^```[a-z]*\n?|```\s*$/g, "").trim();
   const notes = i < 0 ? [] : text.slice(i + 8).split("\n").map(s => s.replace(/^[-•\s]+/, "").trim()).filter(Boolean);
+  if (!draft) {
+    send({ type: "error", pages: pageList(),
+      error: "AI가 문안을 돌려주지 않았습니다 (종료 사유: " + (ai.stop_reason || "알 수 없음") + "). 다시 시도하세요." });
+    return res.end();
+  }
   if (readError) notes.unshift("홈페이지를 읽지 못해 추가 내용만으로 작성했습니다: " + readError);
   const u = ai.usage || {};
   send({ type: "done", draft, notes, pages: pageList(), model,
