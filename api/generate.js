@@ -194,40 +194,51 @@ module.exports = async (req, res) => {
   if (!site || !rawUrl || !tel) return res.status(400).json({ error: "현장명, 홈페이지 주소, 대표번호를 모두 입력하세요." });
   if (!/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
 
+  // 여기부터는 진행 상황을 한 줄씩 흘려보낸다 (NDJSON).
+  res.statusCode = 200;
+  res.setHeader("content-type", "application/x-ndjson; charset=utf-8");
+  res.setHeader("cache-control", "no-cache, no-transform");
+  res.setHeader("x-accel-buffering", "no");
+  const send = o => res.write(JSON.stringify(o) + "\n");
+  const pageList = () => pages.map(p => ({ url: p.url, chars: p.text.length }));
+
   let pages = [], readError = "";
+  send({ type: "step", step: "read", message: "홈페이지를 읽는 중입니다." });
   try { new URL(rawUrl); pages = await readSite(rawUrl); }
   catch (e) { readError = (e && e.name === "TimeoutError") ? "홈페이지 응답이 너무 늦습니다." : (e && e.message) || "홈페이지를 읽지 못했습니다."; }
 
   let siteText = pages.map(p => "[" + p.url + "]\n" + p.text).join("\n\n").slice(0, MAX_TEXT);
+  send({ type: "step", step: "read-done", pages: pageList(), chars: siteText.length,
+    message: readError ? "홈페이지를 읽지 못했습니다: " + readError : "페이지 " + pages.length + "개, " + siteText.length + "자를 읽었습니다." });
   if (siteText.length + extra.length < 200) {
-    return res.status(422).json({
+    send({ type: "error", pages: pageList(),
       error: (readError || "홈페이지에서 읽을 수 있는 글자가 거의 없습니다. 이미지로만 된 페이지일 수 있습니다.") +
-        " 추가 내용 칸에 홈페이지 내용을 붙여넣고 다시 시도하세요.",
-      pages: pages.map(p => ({ url: p.url, chars: p.text.length })),
-    });
+        " 추가 내용 칸에 홈페이지 내용을 붙여넣고 다시 시도하세요." });
+    return res.end();
   }
 
   const input = "[입력]\n현장명 : " + site + "\n참조 : " + clean(b.url, 500) + "\n대표번호 : " + tel +
     "\n\n[이벤트 내용]\n" + (event || "(없음)") + "\n\n[추가 내용]\n" + (extra || "(없음)") +
     "\n\n[홈페이지 내용]\n" + (siteText || "(읽지 못함)");
 
+  const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+  send({ type: "step", step: "write", message: "문안을 작성하는 중입니다." });
   let ai;
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       signal: AbortSignal.timeout(45000),
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-        max_tokens: 2000,
-        system: RULES,
-        messages: [{ role: "user", content: input }],
-      }),
+      body: JSON.stringify({ model, max_tokens: 2000, system: RULES, messages: [{ role: "user", content: input }] }),
     });
     ai = await r.json();
-    if (!r.ok) return res.status(502).json({ error: "AI 요청이 실패했습니다: " + ((ai.error && ai.error.message) || r.status) });
+    if (!r.ok) {
+      send({ type: "error", pages: pageList(), error: "AI 요청이 실패했습니다: " + ((ai.error && ai.error.message) || r.status) });
+      return res.end();
+    }
   } catch (e) {
-    return res.status(504).json({ error: "AI 응답이 너무 늦거나 연결에 실패했습니다. 다시 시도하세요." });
+    send({ type: "error", pages: pageList(), error: "AI 응답이 너무 늦거나 연결에 실패했습니다. 다시 시도하세요." });
+    return res.end();
   }
 
   const text = (ai.content || []).filter(c => c.type === "text").map(c => c.text).join("");
@@ -235,6 +246,8 @@ module.exports = async (req, res) => {
   const draft = (i < 0 ? text : text.slice(0, i)).replace(/^```[a-z]*\n?|```\s*$/g, "").trim();
   const notes = i < 0 ? [] : text.slice(i + 8).split("\n").map(s => s.replace(/^[-•\s]+/, "").trim()).filter(Boolean);
   if (readError) notes.unshift("홈페이지를 읽지 못해 추가 내용만으로 작성했습니다: " + readError);
-
-  res.status(200).json({ draft, notes, pages: pages.map(p => ({ url: p.url, chars: p.text.length })) });
+  const u = ai.usage || {};
+  send({ type: "done", draft, notes, pages: pageList(), model,
+    usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 } });
+  res.end();
 };

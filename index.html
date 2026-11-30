@@ -53,6 +53,12 @@ pre{margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;fon
 ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px}
 .notes{border-left:4px solid var(--warn)}
 .pages{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.steps{list-style:none;padding:0;gap:4px;font-size:14px}
+.steps li{display:flex;gap:8px;align-items:baseline;color:var(--muted)}
+.steps li.on{color:var(--ink);font-weight:500}
+.steps li.ok{color:var(--accent)}
+.steps .mark{width:1.2em;flex:none;text-align:center}
+.usage{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -94,6 +100,12 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
       <button class="primary" id="go" type="submit">홈페이지 읽고 문안 만들기</button>
       <span class="status" id="status" role="status"></span>
     </div>
+    <ul class="steps" id="steps" aria-live="polite">
+      <li id="st-read"><span class="mark">1</span><span class="txt">홈페이지 읽기</span></li>
+      <li id="st-write"><span class="mark">2</span><span class="txt">문안 작성</span></li>
+      <li id="st-done"><span class="mark">3</span><span class="txt">완료</span></li>
+    </ul>
+    <p class="usage" id="usage">토큰 사용량은 문안이 완성되면 여기에 표시됩니다.</p>
     <div class="error" id="error" hidden></div>
   </form>
 
@@ -144,6 +156,42 @@ function showPages(pages){
 }
 try{ $("code").value = localStorage.getItem("adtext-code") || ""; }catch(e){}
 
+const STEP_TEXT = { read:"홈페이지 읽기", write:"문안 작성", done:"완료" };
+let timer = null, started = 0;
+function setStep(id, state, text){
+  const li=$("st-"+id); li.className = state||"";
+  li.querySelector(".mark").textContent = state==="ok" ? "✓" : state==="on" ? "▶" : ({read:"1",write:"2",done:"3"})[id];
+  li.querySelector(".txt").textContent = text || STEP_TEXT[id];
+}
+function resetSteps(){ for(const k of ["read","write","done"]) setStep(k,""); }
+function tick(){ $("status").textContent = "진행 중 " + Math.round((Date.now()-started)/1000) + "초"; }
+function fmt(n){ return Number(n||0).toLocaleString("ko-KR"); }
+
+function handle(ev){
+  if(ev.type==="step"){
+    if(ev.step==="read") setStep("read","on",ev.message);
+    if(ev.step==="read-done"){ setStep("read","ok",ev.message); showPages(ev.pages); }
+    if(ev.step==="write") setStep("write","on",ev.message);
+  }else if(ev.type==="error"){
+    showPages(ev.pages); showError(ev.error || "문안을 만들지 못했습니다.");
+  }else if(ev.type==="done"){
+    showPages(ev.pages);
+    setStep("write","ok","문안 작성을 마쳤습니다.");
+    setStep("done","ok","완료 (" + Math.round((Date.now()-started)/1000) + "초)");
+    $("sample-tag").hidden = true;
+    $("out").textContent = ev.draft || "";
+    const ul=$("notes"); ul.textContent="";
+    for(const n of (ev.notes && ev.notes.length ? ev.notes : ["확인할 부분 없음"])){
+      const li=document.createElement("li"); li.textContent=n; ul.appendChild(li);
+    }
+    const u=ev.usage||{};
+    $("usage").textContent = "이번 작성에 쓴 토큰: 입력 " + fmt(u.input) + " + 출력 " + fmt(u.output) +
+      " = 합계 " + fmt((u.input||0)+(u.output||0)) + " (모델 " + (ev.model||"") + ")";
+    return true;
+  }
+  return false;
+}
+
 $("form").addEventListener("submit", async ev=>{
   ev.preventDefault();
   if(busy) return;
@@ -152,24 +200,38 @@ $("form").addEventListener("submit", async ev=>{
     event:$("event").value.trim(), extra:$("extra").value.trim(), code:$("code").value };
   if(!body.site||!body.url||!body.tel){ showError("현장명, 홈페이지 주소, 대표번호를 모두 입력하세요."); return; }
   try{ localStorage.setItem("adtext-code", body.code); }catch(e){}
-  busy=true; $("go").disabled=true; $("status").textContent="홈페이지를 읽고 문안을 쓰는 중입니다. 30초쯤 걸릴 수 있습니다.";
+  busy=true; $("go").disabled=true; resetSteps(); showPages(null);
+  $("usage").textContent="토큰 사용량은 문안이 완성되면 여기에 표시됩니다.";
+  started=Date.now(); tick(); timer=setInterval(tick,1000);
+  setStep("read","on","서버에 요청을 보냈습니다.");
+  let finished=false;
   try{
     const r = await fetch("/api/generate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
-    let data = {};
-    try{ data = await r.json(); }catch(e){}
-    showPages(data.pages);
-    if(!r.ok){ showError(data.error || "문안을 만들지 못했습니다. 다시 시도하세요."); $("status").textContent=""; return; }
-    $("sample-tag").hidden = true;
-    $("out").textContent = data.draft || "";
-    const ul=$("notes"); ul.textContent="";
-    for(const n of (data.notes && data.notes.length ? data.notes : ["확인할 부분 없음"])){
-      const li=document.createElement("li"); li.textContent=n; ul.appendChild(li);
+    const type = r.headers.get("content-type") || "";
+    if(!type.includes("ndjson")){
+      let data={}; try{ data=await r.json(); }catch(e){}
+      showError(data.error || "문안을 만들지 못했습니다. 다시 시도하세요.");
+    }else{
+      const reader=r.body.getReader(), dec=new TextDecoder(); let buf="";
+      for(;;){
+        const {value,done}=await reader.read();
+        if(value) buf+=dec.decode(value,{stream:true});
+        let nl;
+        while((nl=buf.indexOf("\n"))>=0){
+          const line=buf.slice(0,nl).trim(); buf=buf.slice(nl+1);
+          if(!line) continue;
+          try{ if(handle(JSON.parse(line))) finished=true; }catch(e){}
+        }
+        if(done) break;
+      }
+      if(!finished && $("error").hidden) showError("작업이 중간에 끊겼습니다. 다시 시도하세요.");
     }
-    $("status").textContent="완료했습니다.";
   }catch(e){
-    $("status").textContent="";
     showError("서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.");
-  }finally{ busy=false; $("go").disabled=false; }
+  }finally{
+    clearInterval(timer); busy=false; $("go").disabled=false;
+    $("status").textContent = finished ? "완료했습니다." : "";
+  }
 });
 
 $("copy").addEventListener("click", async ()=>{
