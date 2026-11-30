@@ -1,0 +1,7 @@
+{
+  "name": "ads-text",
+  "version": "1.0.0",
+  "private": true,
+  "description": "분양 광고 문안 초안 작성기",
+  "engines": { "node": ">=20" }
+}

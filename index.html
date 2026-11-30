@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>분양 문안 초안 작성기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+/* 레이아웃: 한 열. 위에서 입력하고 아래에서 문안과 확인 사항을 받는다. */
+:root{
+  --bg:#eef2f4; --surface:#ffffff; --ink:#16242b; --muted:#5b6b73;
+  --line:#cfd9de; --accent:#0d6b6e; --accent-ink:#ffffff; --warn:#a4560a; --warn-bg:#fdf1df;
+  --font-display:"Do Hyeon","IBM Plex Sans KR",sans-serif;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f181c; --surface:#18242a; --ink:#e6eef1; --muted:#93a4ac;
+    --line:#2c3c44; --accent:#4fc1bd; --accent-ink:#06211f; --warn:#f0b062; --warn-bg:#33260f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f181c; --surface:#18242a; --ink:#e6eef1; --muted:#93a4ac;
+  --line:#2c3c44; --accent:#4fc1bd; --accent-ink:#06211f; --warn:#f0b062; --warn-bg:#33260f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6}
+main{max-width:680px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--font-display);font-weight:400;font-size:30px;line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:17px;font-weight:700;margin:0}
+p{margin:0}
+.lead{color:var(--muted);font-size:15px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+label{font-weight:500;font-size:14px}
+.hint{font-size:13px;color:var(--muted)}
+input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+textarea{min-height:130px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:700;border-radius:8px;padding:12px 16px;cursor:pointer;border:1px solid var(--accent)}
+.primary{background:var(--accent);color:var(--accent-ink)}
+.ghost{background:transparent;color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.status{font-size:14px;color:var(--muted)}
+.error{color:var(--warn);background:var(--warn-bg);border-radius:8px;padding:10px 12px;font-size:14px}
+pre{margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-family:var(--font-body);font-size:15px;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px}
+.tag{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:2px 10px}
+ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.notes{border-left:4px solid var(--warn)}
+.pages{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>분양 문안 초안 작성기</h1>
+    <p class="lead">현장명, 홈페이지 주소, 대표번호를 넣으면 홈페이지를 읽고 정해진 순서와 기호로 문안 초안을 만듭니다.</p>
+  </header>
+
+  <form class="card" id="form">
+    <div class="field">
+      <label for="site">현장명</label>
+      <input id="site" placeholder="예: 화서역 호수공원 아너스빌" autocomplete="off" required>
+    </div>
+    <div class="field">
+      <label for="url">참조 홈페이지 주소</label>
+      <input id="url" placeholder="https://" autocomplete="off" inputmode="url" required>
+    </div>
+    <div class="field">
+      <label for="tel">대표번호</label>
+      <input id="tel" placeholder="예: 1555-3055" autocomplete="off" inputmode="tel" required>
+    </div>
+    <div class="field">
+      <label for="event">이벤트 내용 (선택)</label>
+      <span class="hint">홈페이지에 없는 방문 이벤트는 여기에 적어야 문안에 들어갑니다.</span>
+      <input id="event" placeholder="예: 예약 후 방문 상담 고객에게 상품권 증정, 선착순 30명" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="extra">추가 내용 (선택)</label>
+      <span class="hint">홈페이지가 이미지 위주라 읽히지 않을 때, 내용을 여기에 붙여넣으세요.</span>
+      <textarea id="extra"></textarea>
+    </div>
+    <div class="field">
+      <label for="code">접속 코드 (설정한 경우)</label>
+      <input id="code" type="password" autocomplete="off">
+    </div>
+    <div class="row">
+      <button class="primary" id="go" type="submit">홈페이지 읽고 문안 만들기</button>
+      <span class="status" id="status" role="status"></span>
+    </div>
+    <div class="error" id="error" hidden></div>
+  </form>
+
+  <section class="card" aria-labelledby="out-h">
+    <div class="row">
+      <h2 id="out-h">문안 초안</h2>
+      <span class="tag" id="sample-tag">형식 예시</span>
+    </div>
+    <pre id="out">(현장 안내문구 한 줄)
+[현장명] (진행 상태)
+
+■ 계약조건
+- 계약금, 중도금, 무상 혜택
+
+★ 분양·방문 상담
+예약 홈페이지 : (주소)
+▶ 상담문의 : (대표번호)
+
+★ 고객 방문 예약 이벤트
+■ 교통 프리미엄 ① ② ③ ④
+■ 생활 프리미엄 ① ② ③ ④
+■ 단지정보
+★ 분양·방문 상담</pre>
+    <div class="row">
+      <button class="ghost" id="copy" type="button">문안 복사</button>
+      <span class="status" id="copied" role="status"></span>
+    </div>
+    <p class="pages" id="pages"></p>
+  </section>
+
+  <section class="card notes" aria-labelledby="notes-h">
+    <h2 id="notes-h">발송 전 확인할 부분</h2>
+    <ul id="notes">
+      <li>홈페이지에 없는 수치와 조건은 문안에서 빠집니다.</li>
+      <li>홈페이지 내용이 서로 다르거나 대표번호가 다르면 여기에 표시됩니다.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let busy = false;
+function showError(msg){ const e=$("error"); e.textContent=msg; e.hidden=!msg; }
+function showPages(pages){
+  $("pages").textContent = pages && pages.length
+    ? "읽은 페이지 " + pages.length + "개: " + pages.map(p => p.url + " (" + p.chars + "자)").join(", ")
+    : "";
+}
+try{ $("code").value = localStorage.getItem("adtext-code") || ""; }catch(e){}
+
+$("form").addEventListener("submit", async ev=>{
+  ev.preventDefault();
+  if(busy) return;
+  showError("");
+  const body = { site:$("site").value.trim(), url:$("url").value.trim(), tel:$("tel").value.trim(),
+    event:$("event").value.trim(), extra:$("extra").value.trim(), code:$("code").value };
+  if(!body.site||!body.url||!body.tel){ showError("현장명, 홈페이지 주소, 대표번호를 모두 입력하세요."); return; }
+  try{ localStorage.setItem("adtext-code", body.code); }catch(e){}
+  busy=true; $("go").disabled=true; $("status").textContent="홈페이지를 읽고 문안을 쓰는 중입니다. 30초쯤 걸릴 수 있습니다.";
+  try{
+    const r = await fetch("/api/generate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+    let data = {};
+    try{ data = await r.json(); }catch(e){}
+    showPages(data.pages);
+    if(!r.ok){ showError(data.error || "문안을 만들지 못했습니다. 다시 시도하세요."); $("status").textContent=""; return; }
+    $("sample-tag").hidden = true;
+    $("out").textContent = data.draft || "";
+    const ul=$("notes"); ul.textContent="";
+    for(const n of (data.notes && data.notes.length ? data.notes : ["확인할 부분 없음"])){
+      const li=document.createElement("li"); li.textContent=n; ul.appendChild(li);
+    }
+    $("status").textContent="완료했습니다.";
+  }catch(e){
+    $("status").textContent="";
+    showError("서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.");
+  }finally{ busy=false; $("go").disabled=false; }
+});
+
+$("copy").addEventListener("click", async ()=>{
+  try{ await navigator.clipboard.writeText($("out").textContent); $("copied").textContent="복사했습니다."; }
+  catch(e){ $("copied").textContent="복사가 막혔습니다. 문안을 길게 눌러 직접 복사하세요."; }
+  setTimeout(()=>{ $("copied").textContent=""; },3000);
+});
+</script>
+</body>
+</html>
