@@ -17,7 +17,7 @@ const RULES = `당신은 분양 홍보 문안 초안을 쓰는 담당자다. 아
 - 교통 계획은 적힌 단계 그대로 쓴다. 예정, 착공, 개통을 구분한다. 소요시간은 전망이라고 쓴다.
 - 조건에 단서가 있으면 문안에도 붙인다. 예: 계약금 0원(일부 세대).
 - 내용 안에서 서로 다른 값이 있으면 더 보수적인 쪽을 쓰고 확인 목록에 적는다.
-- 상담문의에는 입력으로 받은 대표번호를 그대로 쓴다. 홈페이지 내용의 번호가 달라도 바꾸지 않고 확인 목록에 적는다.
+- 상담문의 줄의 번호는 서버가 채운다. "▶ 상담문의 :" 까지만 쓰고 번호는 쓰지 않는다. 홈페이지 내용의 전화번호를 문안에 쓰지 않는다. 입력한 대표번호가 있고 홈페이지 내용의 번호와 다르면 확인 목록에 적는다.
 - 예약 홈페이지 줄의 주소는 서버가 채운다. "예약 홈페이지 :" 까지만 쓰고 주소는 쓰지 않는다. 참조 주소를 문안에 쓰지 않는다.
 - 강조내용은 서버가 문안 맨 위에 그대로 붙인다. 그래서 문안 맨 위에 강조내용을 다시 쓰지 않는다. 현장 안내문구와 핵심 가치 줄은 강조내용과 같은 말을 반복하지 않게 쓴다.
 - 강조내용이 홈페이지 내용과 다르면 고치지 말고 확인 목록에 적는다.
@@ -41,7 +41,7 @@ const RULES = `당신은 분양 홍보 문안 초안을 쓰는 담당자다. 아
 
 ★ 분양·방문 상담
 예약 홈페이지 :
-▶ 상담문의 : (대표번호)
+▶ 상담문의 :
 
 ★ 고객 방문 예약 이벤트
 - 대상 : ...
@@ -69,7 +69,7 @@ const RULES = `당신은 분양 홍보 문안 초안을 쓰는 담당자다. 아
 
 ★ 분양·방문 상담
 예약 홈페이지 :
-▶ 상담문의 : (대표번호)
+▶ 상담문의 :
 
 [출력 형식]
 문안만 먼저 쓴다. 머리말, 설명, 코드 블록 표시는 쓰지 않는다.
@@ -194,7 +194,7 @@ module.exports = async (req, res) => {
 
   const site = clean(b.site, 100), tel = clean(b.tel, 40), event = clean(b.event, 1000), extra = clean(b.extra, 20000), emphasis = clean(b.emphasis, 1000), landing = clean(b.landing, 500).replace(/\s+/g, "");
   let rawUrl = clean(b.url, 500);
-  if (!site || !rawUrl || !tel) return res.status(400).json({ error: "현장명, 홈페이지 주소, 대표번호를 모두 입력하세요." });
+  if (!site || !rawUrl) return res.status(400).json({ error: "현장명과 참조 홈페이지 주소를 입력하세요." });
   if (!/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
 
   // 여기부터는 진행 상황을 한 줄씩 흘려보낸다 (NDJSON).
@@ -220,7 +220,7 @@ module.exports = async (req, res) => {
     return res.end();
   }
 
-  const input = "[입력]\n현장명 : " + site + "\n참조 : " + clean(b.url, 500) + "\n대표번호 : " + tel +
+  const input = "[입력]\n현장명 : " + site + "\n참조 : " + clean(b.url, 500) + "\n대표번호 : " + (tel || "(입력 없음)") +
     "\n\n[이벤트 내용]\n" + (event || "(없음)") + "\n\n[강조내용]\n" + (emphasis || "(없음)") + "\n\n[붙여넣은 내용]\n" + (extra || "(없음)") +
     "\n\n[홈페이지 내용]\n" + (siteText || "(읽지 못함)");
 
@@ -264,6 +264,8 @@ module.exports = async (req, res) => {
   }
   // 규칙: 예약 홈페이지 줄에는 입력한 랜딩 URL을 넣고, 비어 있으면 공란으로 둔다.
   draft = draft.replace(/^(\s*예약 홈페이지\s*:).*$/gm, (m, head) => landing ? head + " " + landing : head);
+  // 규칙: 상담문의 줄에는 입력한 대표번호를 넣고, 비어 있으면 공란으로 둔다.
+  draft = draft.replace(/^(\s*▶?\s*상담문의\s*:).*$/gm, (m, head) => tel ? head + " " + tel : head);
   // 규칙: 강조내용은 문안 최상단에 그대로 배치한다.
   if (emphasis) draft = emphasis + "\n\n" + draft;
   if (readError) notes.unshift("홈페이지를 읽지 못해 붙여넣은 내용만으로 작성했습니다: " + readError);
