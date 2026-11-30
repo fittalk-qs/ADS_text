@@ -17,7 +17,8 @@ const RULES = `당신은 분양 홍보 문안 초안을 쓰는 담당자다. 아
 - 교통 계획은 적힌 단계 그대로 쓴다. 예정, 착공, 개통을 구분한다. 소요시간은 전망이라고 쓴다.
 - 조건에 단서가 있으면 문안에도 붙인다. 예: 계약금 0원(일부 세대).
 - 내용 안에서 서로 다른 값이 있으면 더 보수적인 쪽을 쓰고 확인 목록에 적는다.
-- 예약 홈페이지와 상담문의에는 입력으로 받은 주소와 대표번호를 그대로 쓴다. 홈페이지 내용의 번호가 달라도 바꾸지 않고 확인 목록에 적는다.
+- 상담문의에는 입력으로 받은 대표번호를 그대로 쓴다. 홈페이지 내용의 번호가 달라도 바꾸지 않고 확인 목록에 적는다.
+- 예약 홈페이지 줄의 주소는 서버가 채운다. "예약 홈페이지 :" 까지만 쓰고 주소는 쓰지 않는다. 참조 주소를 문안에 쓰지 않는다.
 - 강조내용은 서버가 문안 맨 위에 그대로 붙인다. 그래서 문안 맨 위에 강조내용을 다시 쓰지 않는다. 현장 안내문구와 핵심 가치 줄은 강조내용과 같은 말을 반복하지 않게 쓴다.
 - 강조내용이 홈페이지 내용과 다르면 고치지 말고 확인 목록에 적는다.
 - 이모지는 쓰지 않는다. 기호는 ■ ★ ▶ ① ② ③ ④ - [ ] ‘ ’ 만 쓴다.
@@ -39,7 +40,7 @@ const RULES = `당신은 분양 홍보 문안 초안을 쓰는 담당자다. 아
 - (무상 혜택이나 우대조건)
 
 ★ 분양·방문 상담
-예약 홈페이지 : (주소)
+예약 홈페이지 :
 ▶ 상담문의 : (대표번호)
 
 ★ 고객 방문 예약 이벤트
@@ -67,7 +68,7 @@ const RULES = `당신은 분양 홍보 문안 초안을 쓰는 담당자다. 아
 - 시공 : ...
 
 ★ 분양·방문 상담
-예약 홈페이지 : (주소)
+예약 홈페이지 :
 ▶ 상담문의 : (대표번호)
 
 [출력 형식]
@@ -191,7 +192,7 @@ module.exports = async (req, res) => {
   const code = process.env.ACCESS_CODE;
   if (code && clean(b.code, 200) !== code) return res.status(401).json({ error: "접속 코드가 맞지 않습니다." });
 
-  const site = clean(b.site, 100), tel = clean(b.tel, 40), event = clean(b.event, 1000), extra = clean(b.extra, 20000), emphasis = clean(b.emphasis, 1000);
+  const site = clean(b.site, 100), tel = clean(b.tel, 40), event = clean(b.event, 1000), extra = clean(b.extra, 20000), emphasis = clean(b.emphasis, 1000), landing = clean(b.landing, 500).replace(/\s+/g, "");
   let rawUrl = clean(b.url, 500);
   if (!site || !rawUrl || !tel) return res.status(400).json({ error: "현장명, 홈페이지 주소, 대표번호를 모두 입력하세요." });
   if (!/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
@@ -261,6 +262,8 @@ module.exports = async (req, res) => {
       error: "AI가 문안을 돌려주지 않았습니다 (종료 사유: " + (ai.stop_reason || "알 수 없음") + "). 다시 시도하세요." });
     return res.end();
   }
+  // 규칙: 예약 홈페이지 줄에는 입력한 랜딩 URL을 넣고, 비어 있으면 공란으로 둔다.
+  draft = draft.replace(/^(\s*예약 홈페이지\s*:).*$/gm, (m, head) => landing ? head + " " + landing : head);
   // 규칙: 강조내용은 문안 최상단에 그대로 배치한다.
   if (emphasis) draft = emphasis + "\n\n" + draft;
   if (readError) notes.unshift("홈페이지를 읽지 못해 붙여넣은 내용만으로 작성했습니다: " + readError);

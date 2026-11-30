@@ -77,8 +77,12 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
       <input id="site" placeholder="예: 화서역 호수공원 아너스빌" autocomplete="off" required>
     </div>
     <div class="field">
-      <label for="url">참조 홈페이지 주소</label>
+      <label for="url">참조 홈페이지 주소 (내용을 읽어올 주소)</label>
       <input id="url" placeholder="https://" autocomplete="off" inputmode="url" required>
+    </div>
+    <div class="field">
+      <label for="landing">랜딩 URL (문안의 예약 홈페이지에 들어갑니다)</label>
+      <input id="landing" placeholder="비워 두면 문안의 예약 홈페이지 칸도 공란입니다" autocomplete="off" inputmode="url">
     </div>
     <div class="field">
       <label for="tel">대표번호</label>
@@ -128,7 +132,7 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-si
 - 계약금, 중도금, 무상 혜택
 
 ★ 분양·방문 상담
-예약 홈페이지 : (주소)
+예약 홈페이지 : (랜딩 URL)
 ▶ 상담문의 : (대표번호)
 
 ★ 고객 방문 예약 이벤트
@@ -204,7 +208,7 @@ $("form").addEventListener("submit", async ev=>{
   if(busy) return;
   showError("");
   const body = { site:$("site").value.trim(), url:$("url").value.trim(), tel:$("tel").value.trim(),
-    event:$("event").value.trim(), emphasis:$("emphasis").value.trim(), extra:$("extra").value.trim(), code:$("code").value };
+    event:$("event").value.trim(), landing:$("landing").value.trim(), emphasis:$("emphasis").value.trim(), extra:$("extra").value.trim(), code:$("code").value };
   if(!body.site||!body.url||!body.tel){ showError("현장명, 홈페이지 주소, 대표번호를 모두 입력하세요."); return; }
   try{ localStorage.setItem("adtext-code", body.code); }catch(e){}
   busy=true; $("go").disabled=true; resetSteps(); showPages(null);
